@@ -218,21 +218,62 @@ type Search = { checkIn: string; checkOut: string; guests: number }
 
 const DEMO_USER = { username: 'guest', password: 'selah2025' }
 
-// Small wrapper around fetch: sends/receives JSON and turns server errors into messages.
 async function api<T>(url: string, options: { method?: string; body?: unknown } = {}): Promise<T> {
-  let response: Response
+  const method = options.method ?? (options.body === undefined ? 'GET' : 'POST')
   try {
-    response = await fetch(url, {
-      method: options.method ?? (options.body === undefined ? 'GET' : 'POST'),
+    const response = await fetch(url, {
+      method,
       headers: options.body === undefined ? undefined : { 'Content-Type': 'application/json' },
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
     })
-  } catch {
-    throw new Error('Can’t reach the server. Is it running? (npm start)')
+    if ((response.headers.get('content-type') ?? '').includes('application/json')) {
+      const data = await response.json()
+      if (!response.ok) throw new Error(data.error ?? 'Something went wrong. Please try again.')
+      return data as T
+    }
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error // TypeError = couldn't reach a server at all
   }
-  const data = await response.json().catch(() => ({}))
-  if (!response.ok) throw new Error(data.error ?? 'Something went wrong. Please try again.')
-  return data as T
+  return demoApi(url, method, (options.body ?? {}) as any) as T // no server 
+}
+
+//when there's no Express server (vercel), save data in this browser instead
+function demoApi(url: string, method: string, body: any): any {
+  const load = (key: string) => JSON.parse(localStorage.getItem(key) ?? '[]')
+  const save = (key: string, value: unknown) => localStorage.setItem(key, JSON.stringify(value))
+  const users = [{ username: 'guest', name: 'Demo Guest', password: 'selah2025' }, ...load('demo-users')]
+  const bookings = load('demo-bookings')
+  const me = users.find((u) => u.username === localStorage.getItem('demo-session'))
+  const user = (u: any) => ({ user: { username: u.username, name: u.name } })
+  const username = String(body.username ?? '').trim().toLowerCase()
+
+  if (url === '/api/me') return me ? user(me) : { user: null }
+  if (url === '/api/signup') {
+    if (users.some((u) => u.username === username)) throw new Error('That username is taken.')
+    save('demo-users', [...load('demo-users'), { username, name: body.name, password: body.password }])
+    localStorage.setItem('demo-session', username)
+    return user({ username, name: body.name })
+  }
+  if (url === '/api/login') {
+    const found = users.find((u) => u.username === username && u.password === body.password)
+    if (!found) throw new Error('Incorrect username or password.')
+    localStorage.setItem('demo-session', found.username)
+    return user(found)
+  }
+  if (url === '/api/logout') return localStorage.removeItem('demo-session'), {}
+  if (url === '/api/reset-password') return save('demo-users', load('demo-users').map((u: any) => (u.username === username ? { ...u, password: body.password } : u))), {}
+  if (url === '/api/availability') return { taken: bookings.filter((b: Booking) => b.status !== 'Checked out') }
+  if (url === '/api/bookings' && method === 'GET') return { bookings: bookings.filter((b: any) => b.username === me?.username) }
+  if (url === '/api/bookings') {
+    const room = rooms.find((r) => r.id === body.roomId)!
+    const booking = { id: `SLH-${Math.floor(1000 + Math.random() * 9000)}`, username: me?.username, roomId: body.roomId, checkIn: body.checkIn, checkOut: body.checkOut, guests: body.guests, total: nightsBetween(body.checkIn, body.checkOut) * room.rate, status: 'Confirmed', guestName: `${body.guest.firstName} ${body.guest.lastName}`, email: body.guest.email }
+    save('demo-bookings', [...bookings, booking])
+    return { booking }
+  }
+  const id = url.split('/').pop()
+  if (method === 'DELETE') return save('demo-bookings', bookings.filter((b: Booking) => b.id !== id)), {}
+  if (method === 'PATCH') return save('demo-bookings', bookings.map((b: Booking) => (b.id === id ? { ...b, status: body.status } : b))), {}
+  return {} // contact form and anything else: pretend it was sent
 }
 
 const errorMessage = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.')
