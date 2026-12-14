@@ -209,3 +209,37 @@ app.post('/api/bookings', (req, res) => {
   res.status(201).json({ booking: toBooking(db.prepare('SELECT * FROM bookings WHERE id = ?').get(id)) })
 })
 
+// check in / out.
+app.patch('/api/bookings/:id', requireUser, (req, res) => {
+  const { status } = req.body
+  if (!['Checked in', 'Checked out'].includes(status)) return res.status(400).json({ error: 'Invalid status.' })
+  const result = db.prepare('UPDATE bookings SET status = ? WHERE id = ? AND user_id = ?').run(status, req.params.id, req.user.id)
+  if (!result.changes) return res.status(404).json({ error: 'Booking not found.' })
+  res.json({ booking: toBooking(db.prepare('SELECT * FROM bookings WHERE id = ?').get(req.params.id)) })
+})
+
+// cancel
+app.delete('/api/bookings/:id', requireUser, (req, res) => {
+  const result = db.prepare("DELETE FROM bookings WHERE id = ? AND user_id = ? AND status = 'Confirmed'").run(req.params.id, req.user.id)
+  if (!result.changes) return res.status(404).json({ error: 'Booking not found.' })
+  res.json({ ok: true })
+})
+
+// contact form
+
+app.post('/api/inquiries', (req, res) => {
+  const fields = ['firstName', 'lastName', 'email', 'topic', 'message'].map((field) => text(req.body[field]))
+  if (fields.some((value) => !value)) return res.status(400).json({ error: 'Please fill in every field.' })
+  db.prepare('INSERT INTO inquiries (first_name, last_name, email, topic, message) VALUES (?, ?, ?, ?, ?)').run(...fields)
+  res.status(201).json({ ok: true })
+})
+
+// react site
+
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }))
+app.use(express.static(dist))
+app.use((req, res) => res.sendFile(path.join(dist, 'index.html')))
+
+app.listen(PORT, () => console.log(`Selah is running at http://localhost:${PORT}`))
+
+
