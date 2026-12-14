@@ -309,11 +309,27 @@ function LoginPage({ onClose }: { onClose: () => void }) {
 
 function ContactSection() {
   const [submitted, setSubmitted] = useState(false)
+  const [error, setError] = useState('')
 
-  const submitInquiry = (event: FormEvent<HTMLFormElement>) => {
+  const submitInquiry = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    setSubmitted(true)
+    setError('')
+    const form = event.currentTarget
+    const data = Object.fromEntries(new FormData(form))
+
+    try {
+      const res = await fetch('http://localhost:5001/api/inquiries', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data),
+      })
+      if (!res.ok) throw new Error('Request failed')
+      setSubmitted(true)
+    } catch {
+      setError('Something went wrong. Please try again.')
+    }
   }
+
 
   return (
     <section className="contact" id="contact">
@@ -379,10 +395,11 @@ function ContactSection() {
                 Your message
                 <textarea name="message" placeholder="Tell us how we can make your stay exceptional..." required rows={4} />
               </label>
-              <div className="form-submit">
-                <p>By sending this inquiry, you agree to our privacy policy.</p>
-                <Button className="inquiry-submit" type="submit">Send inquiry <Icon name="arrow" size={17} /></Button>
-              </div>
+             <div className="form-submit">
+  <p>By sending this inquiry, you agree to our privacy policy.</p>
+    {error && <p style={{ color: '#a33' }}>{error}</p>}
+  <Button className="inquiry-submit" type="submit">Send inquiry <Icon name="arrow" size={17} /></Button>
+</div>
             </form>
           </>
         ) : (
