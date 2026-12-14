@@ -162,3 +162,50 @@ app.get('/api/bookings', requireUser, (req, res) => {
   res.json({ bookings: rows.map(toBooking) })
 })
 
+// anyone can book; if logged in, booking is linked to their account
+app.post('/api/bookings', (req, res) => {
+  const { roomId, checkIn, checkOut } = req.body
+  const guests = Number(req.body.guests)
+  const guest = req.body.guest ?? {}
+  const room = ROOMS[roomId]
+
+  if (!room) return res.status(400).json({ error: 'Unknown room.' })
+  if (!isDate(checkIn) || !isDate(checkOut)) return res.status(400).json({ error: 'Choose your check-in and check-out dates.' })
+  const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10) // allows for time zones
+  if (checkIn < yesterday) return res.status(400).json({ error: 'Check-in can’t be in the past.' })
+  const nights = nightsBetween(checkIn, checkOut)
+  if (nights < 1 || nights > 30) return res.status(400).json({ error: 'Stays must be between 1 and 30 nights.' })
+  if (!Number.isInteger(guests) || guests < 1 || guests > room.capacity) return res.status(400).json({ error: `This room sleeps up to ${room.capacity}.` })
+
+  const required = ['firstName', 'lastName', 'email', 'phone', 'address', 'city', 'postcode', 'country']
+  if (required.some((field) => !text(guest[field]))) return res.status(400).json({ error: 'Please fill in all your details.' })
+  if (!/^\S+@\S+\.\S+$/.test(text(guest.email))) return res.status(400).json({ error: 'Please enter a valid email.' })
+
+  const clash = db
+    .prepare("SELECT 1 FROM bookings WHERE room_id = ? AND status != 'Checked out' AND check_in < ? AND ? < check_out")
+    .get(roomId, checkOut, checkIn)
+  if (clash) return res.status(409).json({ error: 'Sorry — those dates were just booked. Please pick others.' })
+
+  const id = `SLH-${crypto.randomInt(1000, 10000)}`
+  const user = currentUser(req)
+  const address = [guest.address, guest.city, guest.postcode, guest.country].map(text).join(', ')
+  db.prepare(
+    `INSERT INTO bookings (id, user_id, room_id, check_in, check_out, guests, total, guest_name, email, phone, address, requests)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    id,
+    user?.id ?? null,
+    roomId,
+    checkIn,
+    checkOut,
+    guests,
+    nights * room.rate,
+    `${text(guest.firstName)} ${text(guest.lastName)}`,
+    text(guest.email),
+    text(guest.phone),
+    address,
+    text(guest.requests),
+  )
+  res.status(201).json({ booking: toBooking(db.prepare('SELECT * FROM bookings WHERE id = ?').get(id)) })
+})
+
