@@ -6,7 +6,6 @@ const heroImage =
 type IconName =
   | 'arrow'
   | 'calendar'
-  | 'chat'
   | 'check'
   | 'chevron'
   | 'clock'
@@ -30,7 +29,6 @@ function Icon({ name, size = 20 }: { name: IconName; size?: number }) {
   const paths: Record<IconName, ReactNode> = {
     arrow: <><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></>,
     calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18" /></>,
-    chat: <><path d="M21 15a4 4 0 0 1-4 4H8l-5 3V7a4 4 0 0 1 4-4h10a4 4 0 0 1 4 4Z" /><path d="M8 9h8M8 13h5" /></>,
     check: <path d="m5 12 4 4L19 6" />,
     chevron: <path d="m9 18 6-6-6-6" />,
     clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
@@ -107,125 +105,6 @@ function BookingField({
   )
 }
 
-type ChatMode = 'home' | 'checkin' | 'checkout' | 'transfer' | 'done'
-
-function ChatPanel({ onClose }: { onClose: () => void }) {
-  const [mode, setMode] = useState<ChatMode>('home')
-  const [message, setMessage] = useState('')
-  const [messages, setMessages] = useState<string[]>([])
-
-  const submitMessage = (event: FormEvent) => {
-    event.preventDefault()
-    if (!message.trim()) return
-    setMessages((items) => [...items, message.trim()])
-    setMessage('')
-    setTimeout(() => setMessages((items) => [...items, 'Thanks — a host will reply here shortly.']), 350)
-  }
-
-  const actionContent = {
-    checkin: {
-      title: 'Ready to check in?',
-      body: 'Have your booking reference and passport ready. It usually takes less than 2 minutes.',
-      button: 'Start secure check-in',
-    },
-    checkout: {
-      title: 'A smooth departure',
-      body: 'Review your folio, choose a payment method, and tell us when you plan to leave.',
-      button: 'Review my stay',
-    },
-    transfer: {
-      title: 'Plan your arrival',
-      body: 'Share your flight details and we’ll arrange a private transfer from the airport.',
-      button: 'Arrange a transfer',
-    },
-  }
-
-  return (
-    <aside className="chat-panel" aria-label="Virtual concierge">
-      <div className="chat-header">
-        <div className="chat-agent">
-          <div className="agent-mark">M</div>
-          <div>
-            <strong>Mira</strong>
-            <span><i /> Virtual concierge</span>
-          </div>
-        </div>
-        <button aria-label="Close chat" className="icon-button" onClick={onClose} type="button">
-          <Icon name="close" size={19} />
-        </button>
-      </div>
-
-      <div className="chat-body">
-        <div className="bot-message">
-          <span className="mini-agent"><Icon name="sparkle" size={14} /></span>
-          <div>
-            {mode === 'home' && (
-              <>
-                <p>Welcome to Selah. I’m Mira, your virtual concierge.</p>
-                <p>How can I make your stay seamless?</p>
-              </>
-            )}
-            {mode !== 'home' && mode !== 'done' && (
-              <>
-                <strong>{actionContent[mode].title}</strong>
-                <p>{actionContent[mode].body}</p>
-              </>
-            )}
-            {mode === 'done' && (
-              <>
-                <strong>You’re all set.</strong>
-                <p>We’ve opened the secure guest portal for you. I’ll stay here if you need anything else.</p>
-              </>
-            )}
-          </div>
-        </div>
-
-        {mode === 'home' ? (
-          <div className="quick-actions">
-            <button onClick={() => setMode('checkin')} type="button">
-              <span><Icon name="check" size={18} /> Check in</span><Icon name="arrow" size={17} />
-            </button>
-            <button onClick={() => setMode('checkout')} type="button">
-              <span><Icon name="clock" size={18} /> Check out</span><Icon name="arrow" size={17} />
-            </button>
-            <button onClick={() => setMode('transfer')} type="button">
-              <span><Icon name="plane" size={18} /> Airport transfer</span><Icon name="arrow" size={17} />
-            </button>
-          </div>
-        ) : mode !== 'done' ? (
-          <div className="flow-card">
-            <label>
-              Booking reference
-              <input placeholder="e.g. SLH-2048" />
-            </label>
-            <Button className="chat-primary" onClick={() => setMode('done')}>
-              {actionContent[mode].button} <Icon name="arrow" size={17} />
-            </Button>
-            <button className="back-link" onClick={() => setMode('home')} type="button">Back to options</button>
-          </div>
-        ) : (
-          <button className="back-link centered" onClick={() => setMode('home')} type="button">Anything else?</button>
-        )}
-
-        {messages.map((item, index) => (
-          <div className={index % 2 === 0 ? 'guest-message' : 'bot-reply'} key={`${item}-${index}`}>{item}</div>
-        ))}
-      </div>
-
-      <form className="chat-input" onSubmit={submitMessage}>
-        <input
-          aria-label="Message Mira"
-          onChange={(event) => setMessage(event.target.value)}
-          placeholder="Ask Mira anything..."
-          value={message}
-        />
-        <button aria-label="Send message" type="submit"><Icon name="send" size={18} /></button>
-      </form>
-      <div className="chat-foot"><span><Icon name="sparkle" size={12} /> Thoughtful answers, instantly</span><span>24/7</span></div>
-    </aside>
-  )
-}
-
 function LoginPage({ onClose }: { onClose: () => void }) {
   const [showPassword, setShowPassword] = useState(false)
   const [previewMessage, setPreviewMessage] = useState(false)
@@ -297,7 +176,7 @@ function LoginPage({ onClose }: { onClose: () => void }) {
 
           <div className="login-help">
             <span>Need a hand?</span>
-            <button onClick={onClose} type="button">Chat with Mira</button>
+            <a href="#contact" onClick={onClose}>Contact guest services</a>
             <a href="mailto:stay@selahretreat.com">Email guest services</a>
           </div>
         </div>
@@ -400,7 +279,6 @@ function ContactSection() {
 }
 
 export default function App() {
-  const [chatOpen, setChatOpen] = useState(true)
   const [loginOpen, setLoginOpen] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
 
@@ -423,7 +301,6 @@ export default function App() {
           </div>
           <div className="nav-actions">
             <button className="login-trigger" onClick={() => setLoginOpen(true)} type="button">Guest login</button>
-            <button className="text-button" onClick={() => setChatOpen(true)} type="button">Manage stay</button>
             <Button className="nav-book">Book your stay</Button>
             <button aria-label="Toggle menu" className="menu-button" onClick={() => setMenuOpen(!menuOpen)} type="button">
               <Icon name={menuOpen ? 'close' : 'menu'} />
@@ -607,13 +484,6 @@ export default function App() {
 
       <ContactSection />
 
-      {!chatOpen && (
-        <button className="chat-launcher" onClick={() => setChatOpen(true)} type="button">
-          <span><Icon name="chat" size={22} /></span>
-          <div><strong>Need anything?</strong><small>Chat with Mira</small></div>
-        </button>
-      )}
-      {chatOpen && <ChatPanel onClose={() => setChatOpen(false)} />}
       {loginOpen && <LoginPage onClose={() => setLoginOpen(false)} />}
     </main>
   )
