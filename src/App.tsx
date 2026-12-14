@@ -538,9 +538,7 @@ function LoginPage({
   )
 }
 
-/* ------------------------------------------------------------------ */
-/* Room details, booking, account                                      */
-/* ------------------------------------------------------------------ */
+// rooms, booking
 
 function RoomDetails({ room, onBook, onClose }: { room: Room; onBook: () => void; onClose: () => void }) {
   return (
@@ -1565,3 +1563,5 @@ export default function App() {
     </main>
   )
 }
+
+// there was version mismatch bc we had two separate figma files. had to reupload 
