@@ -150,3 +150,15 @@ app.post('/api/reset-password', (req, res) => {
 
 // booking routes
 
+// dates already taken, for every room (no personal details).
+app.get('/api/availability', (req, res) => {
+  const rows = db.prepare("SELECT room_id, check_in, check_out FROM bookings WHERE status != 'Checked out'").all()
+  res.json({ taken: rows.map((row) => ({ roomId: row.room_id, checkIn: row.check_in, checkOut: row.check_out })) })
+})
+
+// logged-in guest's own bookings.
+app.get('/api/bookings', requireUser, (req, res) => {
+  const rows = db.prepare('SELECT * FROM bookings WHERE user_id = ? ORDER BY check_in').all(req.user.id)
+  res.json({ bookings: rows.map(toBooking) })
+})
+
