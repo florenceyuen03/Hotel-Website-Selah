@@ -92,3 +92,61 @@ function requireUser(req, res, next) {
   next()
 }
 
+// demo account so the login can be tried right away.
+if (!db.prepare('SELECT 1 FROM users WHERE username = ?').get('guest')) {
+  db.prepare('INSERT INTO users (username, name, password_hash) VALUES (?, ?, ?)').run('guest', 'Demo Guest', hashPassword('selah2025'))
+}
+
+// auth routes
+
+app.post('/api/signup', (req, res) => {
+  const name = text(req.body.name)
+  const username = text(req.body.username).toLowerCase()
+  const password = String(req.body.password ?? '')
+
+  if (!name) return res.status(400).json({ error: 'Please enter your name.' })
+  if (!/^[a-z0-9_.-]{3,}$/.test(username)) return res.status(400).json({ error: 'Usernames need 3+ characters: letters, numbers, . _ or -' })
+  if (password.length < 6) return res.status(400).json({ error: 'Passwords need at least 6 characters.' })
+  if (db.prepare('SELECT 1 FROM users WHERE username = ?').get(username)) return res.status(409).json({ error: 'That username is taken.' })
+
+  const result = db.prepare('INSERT INTO users (username, name, password_hash) VALUES (?, ?, ?)').run(username, name, hashPassword(password))
+  startSession(res, result.lastInsertRowid, false)
+  res.status(201).json({ user: { username, name } })
+})
+
+app.post('/api/login', (req, res) => {
+  const username = text(req.body.username).toLowerCase()
+  const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username)
+  if (!user || !checkPassword(String(req.body.password ?? ''), user.password_hash)) {
+    return res.status(401).json({ error: 'Incorrect username or password.' })
+  }
+  startSession(res, user.id, Boolean(req.body.remember))
+  res.json({ user: publicUser(user) })
+})
+
+app.post('/api/logout', (req, res) => {
+  const token = readCookie(req, SESSION_COOKIE)
+  if (token) db.prepare('DELETE FROM sessions WHERE token = ?').run(token)
+  res.clearCookie(SESSION_COOKIE)
+  res.json({ ok: true })
+})
+
+app.get('/api/me', (req, res) => {
+  const user = currentUser(req)
+  res.json({ user: user ? publicUser(user) : null })
+})
+
+// for demo only: a real site would email a reset link instead of trusting the username.
+app.post('/api/reset-password', (req, res) => {
+  const username = text(req.body.username).toLowerCase()
+  const password = String(req.body.password ?? '')
+  const user = db.prepare('SELECT * FROM users WHERE username = ?').get(username)
+  if (!user) return res.status(404).json({ error: 'We couldn’t find that username.' })
+  if (password.length < 6) return res.status(400).json({ error: 'Passwords need at least 6 characters.' })
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(password), user.id)
+  db.prepare('DELETE FROM sessions WHERE user_id = ?').run(user.id)
+  res.json({ ok: true })
+})
+
+// booking routes
+
