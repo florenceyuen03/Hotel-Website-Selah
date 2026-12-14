@@ -53,3 +53,42 @@ function startSession(res, userId, remember) {
   })
 }
 
+const publicUser = (user) => ({ username: user.username, name: user.name })
+
+const toBooking = (row) => ({
+  id: row.id,
+  roomId: row.room_id,
+  checkIn: row.check_in,
+  checkOut: row.check_out,
+  guests: row.guests,
+  total: row.total,
+  status: row.status,
+  guestName: row.guest_name,
+  email: row.email,
+})
+
+const isDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+const nightsBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86_400_000)
+const text = (value) => (typeof value === 'string' ? value.trim() : '')
+
+// looks up the logged-in user from the session cookie (or null)
+function currentUser(req) {
+  const token = readCookie(req, SESSION_COOKIE)
+  if (!token) return null
+  return (
+    db
+      .prepare(
+        `SELECT users.* FROM sessions JOIN users ON users.id = sessions.user_id
+         WHERE sessions.token = ? AND sessions.expires_at > ?`,
+      )
+      .get(token, new Date().toISOString()) ?? null
+  )
+}
+
+function requireUser(req, res, next) {
+  const user = currentUser(req)
+  if (!user) return res.status(401).json({ error: 'Please log in first.' })
+  req.user = user
+  next()
+}
+
